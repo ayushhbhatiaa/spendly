@@ -4,7 +4,6 @@ dist/
 /tmp/
 /coverage/
 /e2e/test-output/
-/.angular/
 .angular/
 
 # Node modules and dependency files
@@ -26,4 +25,4 @@ yarn-debug.log*
 yarn-error.log*
 
 # Netlify local build state
-/spendly/.netlify/
+.netlify/

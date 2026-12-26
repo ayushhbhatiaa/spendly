@@ -1,22 +1,22 @@
-# Spenndly — Festival-Adaptive Expense, Voice, Split & Analytics App
+# Spenndly
 
-Production-ready **Angular 22** (Standalone Components + Signals + Zoneless) + **Tailwind CSS** + **Netlify Functions** + **Capacitor 7** app built with **Feature-Sliced Design (FSD)**.
+Angular 22 expense-tracking app with Tailwind CSS, Netlify Functions, and Capacitor.
 
-## Setup (100% Free Stack)
-1. **Google SSO Auto-Fetch:**
-   - Create a free Web OAuth 2.0 Client ID in [Google Cloud Console](https://console.cloud.google.com/apis/credentials).
-   - Add `http://localhost:4200` and your Netlify URL (e.g., `https://spenndly.netlify.app`) to **Authorized JavaScript origins**.
-   - Paste the Client ID into `src/features/auth-vault/google-sso.config.ts` (or configure it once from the login screen).
-2. **Free Email OTP Verification (₹0/month, No Credit Card):**
-   - Sign up for a free [Brevo](https://www.brevo.com) account (300 emails/day free) or [Resend](https://resend.com) (3,000 emails/month free).
-   - In **Netlify Dashboard → Site configuration → Environment variables**, add:
-     - `BREVO_API_KEY` (or `RESEND_API_KEY`)
-     - `OTP_SENDER_EMAIL` (your verified sender email)
-     - `OTP_HMAC_SECRET` (any long random string)
-3. **Run Locally:**
-   ```bash
-   npm install
-   npm start
-   ```
-4. **Open Pull Request on GitHub:**
-   Copy these files into your cloned GitHub repo and run `.\create-pr.ps1` in PowerShell.
+## Development
+
+```bash
+npm ci
+npm start
+```
+
+Create a local production build with `npm run build`.
+
+## Netlify
+
+Connect this repository to Netlify and deploy from the repository root. The root
+`netlify.toml` defines the build command, publish directory, SPA routing, and
+functions directory. Set `BREVO_API_KEY` or `RESEND_API_KEY`, `OTP_SENDER_EMAIL`,
+and `OTP_HMAC_SECRET` in the Netlify environment for email OTP.
+
+See [Netlify deployment](docs/NETLIFY_DEPLOYMENT.md) for setup details and
+[the Play Store guide](docs/PLAYSTORE_PUBLISH_GUIDE.md) for Android packaging.
