@@ -1,0 +1,3 @@
+# The app lives in a subfolder; its settings are in spendly/netlify.toml
+[build]
+  base = "spendly"
