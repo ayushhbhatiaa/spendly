@@ -1,0 +1,81 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  }
+  .font-editorial {
+    font-family: 'Instrument Serif', Georgia, serif;
+  }
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes silkUnfurl {
+  0% { stroke-dashoffset: 240; opacity: 0.25; }
+  100% { stroke-dashoffset: 0; opacity: 1; }
+}
+
+@keyframes silkFloat {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-4px) scale(1.02); }
+}
+
+@keyframes haloExpand {
+  0% { transform: scale(0.75); opacity: 0.7; }
+  100% { transform: scale(1.75); opacity: 0; }
+}
+
+@keyframes splashProgress {
+  0% { width: 0%; }
+  100% { width: 100%; }
+}
+
+@keyframes slowSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes gentleFlicker {
+  0%, 100% { transform: scale(1); opacity: 0.92; }
+  50% { transform: scale(1.09); opacity: 1; }
+}
+
+@keyframes micWave {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+  50% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(220, 38, 38, 0); }
+}
+
+.animate-silk-unfurl {
+  stroke-dasharray: 240;
+  animation: silkUnfurl 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-silk-float {
+  animation: silkFloat 3.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-halo-expand {
+  animation: haloExpand 1.9s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.animate-splash-progress {
+  animation: splashProgress 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-slow-spin {
+  transform-origin: center;
+  animation: slowSpin 14s linear infinite;
+}
+
+.animate-flicker {
+  transform-origin: center;
+  animation: gentleFlicker 1.8s ease-in-out infinite;
+}
+
+.animate-mic-wave {
+  animation: micWave 1.4s ease-in-out infinite;
+}
