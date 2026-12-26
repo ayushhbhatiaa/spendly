@@ -1,2 +1,2 @@
-# spendly
+# spenndly
 Expenses Calculator
