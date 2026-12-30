@@ -20,3 +20,10 @@ and `OTP_HMAC_SECRET` in the Netlify environment for email OTP.
 
 See [Netlify deployment](docs/NETLIFY_DEPLOYMENT.md) for setup details and
 [the Play Store guide](docs/PLAYSTORE_PUBLISH_GUIDE.md) for Android packaging.
+
+## Budget planner and settings
+
+- **Budget tab:** enter salary, other income and a monthly limit per category. Spendable budget = income minus the Savings limit. Spending resets each calendar month.
+- **UPI QR:** add your UPI ID in Profile first.
+- **Google sign-in:** set `GOOGLE_WEB_CLIENT_ID` in Netlify environment variables, then redeploy.
+- **Email OTP:** `OTP_HMAC_SECRET` is now required.

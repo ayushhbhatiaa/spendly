@@ -1,6 +1,6 @@
 import { Component, EventEmitter, Output, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { LedgerStore, ExpenseCategory } from '@entities/ledger/ledger.store';
+import { LedgerStore, ExpenseCategory, CATEGORIES } from '@entities/ledger/ledger.store';
 import { CurrencyService } from '@shared/lib/currency.service';
 import { HolidayEngineService } from '@shared/lib/holiday-engine.service';
 import { VoiceExpenseService, VoiceParsedExpense } from '@features/voice-expense/voice-expense.service';
@@ -131,7 +131,7 @@ export class AddSplitPageComponent {
   naturalPhrase = '';
   readonly category = signal<ExpenseCategory>('Food & Dining');
   readonly parsedVoiceItems = signal<VoiceParsedExpense[]>([]);
-  readonly categories: ExpenseCategory[] = ['Food & Dining', 'Groceries', 'Transport', 'Festival & Gifts', 'Bills', 'Other'];
+  readonly categories: ExpenseCategory[] = CATEGORIES;
 
   recordVoice(): void {
     this.voice.toggleListening((items) => {
@@ -167,7 +167,15 @@ export class AddSplitPageComponent {
 
   saveEntry(): void {
     if (!this.amount || this.amount <= 0) return;
+    if (this.splitEnabled && !this.friendName.trim()) {
+      alert("Enter your friend's name, or turn off the split.");
+      return;
+    }
     const totalInr = this.currency.toInr(this.amount);
+    if (totalInr < 1 || totalInr > 1e8) {
+      alert('Enter an amount between ₹1 and ₹10 crore.');
+      return;
+    }
     const label = this.title.trim() || this.category();
     if (this.splitEnabled && this.friendName.trim()) {
       const half = Math.round(totalInr / 2);

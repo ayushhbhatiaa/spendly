@@ -125,7 +125,7 @@ export type AppTab = 'home' | 'analytics' | 'add' | 'settle' | 'ai' | 'profile';
               @case ('profile') {
                 <app-profile-page
                   [darkMode]="darkMode()"
-                  (toggleDark)="darkMode.set(!darkMode())"
+                  (toggleDark)="toggleDark()"
                   (replaySplash)="triggerSplash()" />
               }
             }
@@ -157,7 +157,7 @@ export class AppComponent implements OnInit {
   readonly currency = inject(CurrencyService);
 
   readonly activeTab = signal<AppTab>('home');
-  readonly darkMode = signal<boolean>(false);
+  readonly darkMode = signal<boolean>(localStorage.getItem('spenndly_dark') === '1');
   readonly showSplash = signal<boolean>(true);
   readonly logoPulse = signal<boolean>(false);
   readonly showCountryPicker = signal<boolean>(false);
@@ -166,9 +166,14 @@ export class AppComponent implements OnInit {
     { id: 'home', label: 'Home', iconPath: 'M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z' },
     { id: 'analytics', label: 'Analytics', iconPath: 'M18 20V10M12 20V4M6 20v-6' },
     { id: 'add', label: 'Add', iconPath: 'M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8' },
-    { id: 'settle', label: 'Settle', iconPath: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 17h6M17 14v6' },
+    { id: 'settle', label: 'Budget', iconPath: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 17h6M17 14v6' },
     { id: 'ai', label: 'AI', iconPath: 'M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z' }
   ];
+
+  toggleDark(): void {
+    this.darkMode.set(!this.darkMode());
+    localStorage.setItem('spenndly_dark', this.darkMode() ? '1' : '0');
+  }
 
   ngOnInit(): void {
     this.triggerSplash();

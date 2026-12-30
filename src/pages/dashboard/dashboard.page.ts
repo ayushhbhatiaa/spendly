@@ -153,7 +153,7 @@ import { AppTab } from '@app/app.component';
               <div class="font-mono font-bold text-sm text-red-600 dark:text-red-400 tabular-nums">-₹{{ tx.amountInr }}</div>
               <div class="text-[10px] text-stone-400">{{ tx.createdAt }}</div>
             </div>
-            <button (click)="ledger.deleteTransaction(tx.id)" title="Delete expense" class="p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40">
+            <button (click)="remove(tx.id, tx.title)" title="Delete expense" class="p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40">
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                 <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
               </svg>
@@ -181,7 +181,11 @@ export class DashboardPageComponent {
   newBillAmount: number | null = null;
 
   spendPercent(): number {
-    return Math.min(100, Math.round((this.ledger.totalSpentInr() / this.ledger.monthlyBudgetInr()) * 100));
+    return Math.min(100, Math.round((this.ledger.totalSpentInr() / Math.max(1, this.ledger.monthlyBudgetInr())) * 100));
+  }
+
+  remove(id: string, title: string): void {
+    if (confirm(`Delete "${title}"?`)) this.ledger.deleteTransaction(id);
   }
 
   createBill(): void {
@@ -194,7 +198,7 @@ export class DashboardPageComponent {
     if (!this.smsEnabled()) return;
     const parsed = this.smsParser.parseSms(this.rawSmsInput);
     if (!parsed) {
-      this.smsError.set('No valid ₹ / Rs. / INR amount found in that SMS text.');
+      this.smsError.set('No debit found. Paste a payment SMS with a ₹ / Rs. amount.');
       return;
     }
     this.smsError.set('');

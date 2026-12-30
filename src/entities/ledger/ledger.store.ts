@@ -1,7 +1,7 @@
 import { Injectable, signal, computed, effect, inject } from '@angular/core';
 import { AuthVaultService } from '@features/auth-vault/auth-vault.service';
 
-export type ExpenseCategory = 'Food & Dining' | 'Groceries' | 'Transport' | 'Festival & Gifts' | 'Bills' | 'Other';
+export type ExpenseCategory = 'Food & Dining' | 'Groceries' | 'Travel' | 'Savings' | 'Festival & Gifts' | 'Bills' | 'Other';
 
 export interface TransactionItem {
   id: string;
@@ -35,26 +35,49 @@ export interface BillReminder {
 
 const LEGACY_KEYS = ['spendly_ledger_v1', 'spendly_accounts_registry_v2', 'spendly_accounts_registry_v3', 'spendly_accounts_registry_final_v4'];
 
+export const CATEGORIES: ExpenseCategory[] = ['Food & Dining', 'Groceries', 'Travel', 'Savings', 'Festival & Gifts', 'Bills', 'Other'];
+
+export interface BudgetPlan {
+  salary: number;
+  otherIncome: number;
+  limits: Partial<Record<ExpenseCategory, number>>;
+}
+const emptyPlan = (): BudgetPlan => ({ salary: 0, otherIncome: 0, limits: {} });
+const stamp = (ms: number) => new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const migrate = (t: TransactionItem): TransactionItem => ({
+  ...t,
+  category: (t.category as string) === 'Transport' ? 'Travel' : t.category,
+  createdAt: t.timestampMs ? stamp(t.timestampMs) : t.createdAt
+});
+
 @Injectable({ providedIn: 'root' })
 export class LedgerStore {
   private readonly auth = inject(AuthVaultService);
   private loadedForUserId: string | null = null;
 
   // Guaranteed zero pre-added / dummy expenses
-  readonly monthlyBudgetInr = signal<number>(20000);
+  readonly manualBudgetInr = signal<number>(20000);
+  readonly plan = signal<BudgetPlan>(emptyPlan());
+  readonly income = computed(() => this.plan().salary + this.plan().otherIncome);
+  // With income set, spendable = income minus the savings target.
+  readonly monthlyBudgetInr = computed(() =>
+    this.income() > 0 ? Math.max(0, this.income() - (this.plan().limits['Savings'] ?? 0)) : this.manualBudgetInr()
+  );
   readonly transactions = signal<TransactionItem[]>([]);
   readonly friendDebts = signal<FriendDebt[]>([]);
   readonly bills = signal<BillReminder[]>([]);
 
   constructor() {
     this.purgeLegacyDummyData();
+    document.addEventListener('visibilitychange', () => this.today.set(new Date().toDateString()));
 
     effect(
       () => {
         const user = this.auth.currentUser();
         if (!user) {
           this.loadedForUserId = null;
-          this.monthlyBudgetInr.set(20000);
+          this.manualBudgetInr.set(20000);
+          this.plan.set(emptyPlan());
           this.transactions.set([]);
           this.friendDebts.set([]);
           this.bills.set([]);
@@ -75,7 +98,8 @@ export class LedgerStore {
         localStorage.setItem(
           `spenndly_vault_ledger_v2_${userId}`,
           JSON.stringify({
-            monthlyBudgetInr: this.monthlyBudgetInr(),
+            monthlyBudgetInr: this.manualBudgetInr(),
+            plan: this.plan(),
             transactions: this.transactions(),
             friendDebts: this.friendDebts(),
             bills: this.bills()
@@ -103,26 +127,47 @@ export class LedgerStore {
     try {
       const raw = localStorage.getItem(`spenndly_vault_ledger_v2_${userId}`);
       if (!raw) {
-        this.monthlyBudgetInr.set(20000);
+        this.plan.set(emptyPlan());
+        this.manualBudgetInr.set(20000);
         this.transactions.set([]);
         this.friendDebts.set([]);
         this.bills.set([]);
         return;
       }
       const parsed = JSON.parse(raw);
-      this.monthlyBudgetInr.set(parsed.monthlyBudgetInr ?? 20000);
-      this.transactions.set(Array.isArray(parsed.transactions) ? parsed.transactions : []);
+      this.manualBudgetInr.set(parsed.monthlyBudgetInr ?? 20000);
+      this.plan.set({ ...emptyPlan(), ...parsed.plan });
+      this.transactions.set(Array.isArray(parsed.transactions) ? parsed.transactions.map(migrate) : []);
       this.friendDebts.set(Array.isArray(parsed.friendDebts) ? parsed.friendDebts : []);
       this.bills.set(Array.isArray(parsed.bills) ? parsed.bills : []);
     } catch {
+      // Keep a copy of unreadable data before the next save replaces it.
+      const bad = localStorage.getItem(`spenndly_vault_ledger_v2_${userId}`);
+      if (bad) localStorage.setItem(`spenndly_corrupt_backup_${userId}`, bad);
+      this.plan.set(emptyPlan());
       this.transactions.set([]);
       this.friendDebts.set([]);
       this.bills.set([]);
     }
   }
 
+  // Changes when the app is reopened on a new day, so monthly totals roll over.
+  readonly today = signal(new Date().toDateString());
+
+  readonly spentByCategory = computed(() => {
+    const now = new Date(this.today());
+    const out: Partial<Record<ExpenseCategory, number>> = {};
+    for (const x of this.transactions()) {
+      const d = new Date(x.timestampMs);
+      if (x.isSelfTransfer || d.getMonth() !== now.getMonth() || d.getFullYear() !== now.getFullYear()) continue;
+      out[x.category] = (out[x.category] ?? 0) + x.amountInr;
+    }
+    return out;
+  });
+
+  // This month only. Savings is money kept, so it is not counted as spending.
   readonly totalSpentInr = computed(() =>
-    this.transactions().filter((t) => !t.isSelfTransfer).reduce((acc, t) => acc + t.amountInr, 0)
+    Object.entries(this.spentByCategory()).reduce((acc, [c, v]) => acc + (c === 'Savings' ? 0 : v), 0)
   );
 
   readonly totalOwedByFriends = computed(() =>
@@ -131,20 +176,20 @@ export class LedgerStore {
 
   readonly safeToSpendDaily = computed(() => {
     const remaining = Math.max(0, this.monthlyBudgetInr() - this.totalSpentInr());
-    const today = new Date();
+    const today = new Date(this.today());
     const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
     return Math.round(remaining / Math.max(1, lastDay - today.getDate() + 1));
   });
 
   setMonthlyBudget(amount: number): void {
-    if (amount > 0) this.monthlyBudgetInr.set(Math.round(amount));
+    if (amount > 0) this.manualBudgetInr.set(Math.round(amount));
   }
 
   addTransaction(tx: Omit<TransactionItem, 'id' | 'createdAt' | 'timestampMs'>): void {
+    if (!(tx.amountInr >= 1 && tx.amountInr <= 1e8)) return;
     const now = Date.now();
-    const label = new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     this.transactions.update((list) => [
-      { ...tx, id: 'tx-' + now + '-' + Math.floor(Math.random() * 1000), createdAt: `Today, ${label}`, timestampMs: now },
+      { ...tx, id: 'tx-' + now + '-' + Math.floor(Math.random() * 1000), createdAt: stamp(now), timestampMs: now },
       ...list
     ]);
   }
@@ -168,7 +213,7 @@ export class LedgerStore {
   }
 
   addBillReminder(title: string, amountInr: number, dueLabel: string): void {
-    if (!title.trim() || amountInr <= 0) return;
+    if (!title.trim() || !(amountInr >= 1 && amountInr <= 1e8)) return;
     this.bills.update((list) => [
       { id: 'b-' + Date.now(), title: title.trim(), amountInr: Math.round(amountInr), dueLabel: dueLabel || 'Due soon', snoozed: false },
       ...list

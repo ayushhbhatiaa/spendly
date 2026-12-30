@@ -56,44 +56,6 @@ import { PinInputComponent } from '@shared/ui/pin-input.component';
             <div #googleBtnContainer class="w-full flex justify-center min-h-[44px]"></div>
             <p class="text-[10px] text-stone-500 mt-1">Auto-fetches your signed-in Google account via FedCM One-Tap</p>
           </div>
-        } @else {
-          <div class="p-3.5 rounded-2xl bg-white dark:bg-[#181B22] border border-stone-200 dark:border-stone-800 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                  <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
-                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
-                  <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
-                  <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
-                </svg>
-                <span class="text-xs font-extrabold">Enable Real Google Auto-Fetch SSO</span>
-              </div>
-              <button type="button" (click)="showClientConfig.set(!showClientConfig())" class="text-[11px] font-bold text-[#1B4332] dark:text-emerald-400 underline">
-                {{ showClientConfig() ? 'Hide' : 'Connect ID' }}
-              </button>
-            </div>
-            @if (showClientConfig()) {
-              <div class="space-y-1.5 pt-1">
-                <p class="text-[11px] text-stone-500">
-                  Paste your OAuth 2.0 Web Client ID from Google Cloud Console (or set it in <code class="font-mono">google-sso.config.ts</code>) to auto-fetch your live Google account:
-                </p>
-                <div class="flex gap-1.5">
-                  <input
-                    type="text"
-                    [(ngModel)]="clientIdDraft"
-                    placeholder="xxxx.apps.googleusercontent.com"
-                    class="flex-1 min-w-0 px-2.5 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-transparent font-mono text-[11px]" />
-                  <button
-                    type="button"
-                    (click)="saveClientId()"
-                    [style.background-color]="holiday.activeTheme().accentHex"
-                    class="px-3 py-2 rounded-xl text-white text-xs font-bold">
-                    Activate
-                  </button>
-                </div>
-              </div>
-            }
-          </div>
         }
       </div>
 
@@ -180,7 +142,7 @@ import { PinInputComponent } from '@shared/ui/pin-input.component';
             </div>
             <div>
               <label class="block text-[10px] font-bold text-stone-500 mb-0.5">Email Address *</label>
-              <input type="email" [(ngModel)]="email" placeholder="you@email.com" class="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-transparent text-xs" />
+              <input type="email" [(ngModel)]="email" (ngModelChange)="emailOtpVerified.set(false); otpChallenge.set(''); otpNotice.set('')" placeholder="you@email.com" class="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-transparent text-xs" />
             </div>
           </div>
 
@@ -261,7 +223,6 @@ export class AuthLoginPageComponent implements AfterViewInit {
 
   readonly mode = signal<'register' | 'login'>(this.auth.accounts().length > 0 ? 'login' : 'register');
   readonly selectedAccountId = signal<string>(this.auth.accounts()[0]?.id ?? '');
-  readonly showClientConfig = signal<boolean>(false);
   readonly expectedCaptcha = signal<string>('');
   readonly errorMsg = signal<string>('');
 
@@ -284,7 +245,6 @@ export class AuthLoginPageComponent implements AfterViewInit {
   phone = '';
   captchaInput = '';
   otpInput = '';
-  clientIdDraft = '';
 
   readonly days = Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0'));
   readonly months = [
@@ -295,25 +255,15 @@ export class AuthLoginPageComponent implements AfterViewInit {
   ];
   readonly years = Array.from({ length: 75 }, (_, i) => String(new Date().getFullYear() - 13 - i));
 
-  readonly computedAge = computed(() => {
+  computedAge(): number | null {
     if (!this.dobYear || !this.dobMonth || !this.dobDay) return null;
     const birth = new Date(`${this.dobYear}-${this.dobMonth}-${this.dobDay}T00:00:00`);
     if (isNaN(birth.getTime())) return null;
     return Math.floor((Date.now() - birth.getTime()) / (365.25 * 24 * 3600 * 1000));
-  });
+  }
 
   ngAfterViewInit(): void {
     this.initLiveGoogleSso();
-  }
-
-  saveClientId(): void {
-    if (!this.auth.saveRuntimeGoogleClientId(this.clientIdDraft)) {
-      this.errorMsg.set('Enter a valid Google OAuth Client ID ending in .apps.googleusercontent.com');
-      return;
-    }
-    this.errorMsg.set('');
-    this.showClientConfig.set(false);
-    setTimeout(() => this.initLiveGoogleSso(), 100);
   }
 
   private initLiveGoogleSso(): void {
