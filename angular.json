@@ -16,6 +16,7 @@
             "index": "src/index.html",
             "browser": "src/main.ts",
             "polyfills": [],
+            "assets": [{ "glob": "**/*", "input": "public" }],
             "tsConfig": "tsconfig.app.json",
             "styles": ["src/styles.css"],
             "scripts": []

@@ -122,6 +122,7 @@ export class VoiceExpenseService {
   parseUtterance(rawText: string): VoiceParsedExpense[] {
     const normalized = this.normalizeSpokenNumbers(rawText);
     const clauses = normalized
+      .replace(/(\d),(?=\d{2,3}\b)/g, '$1')
       .split(/\b(?:and|aur|plus|then)\b|,/i)
       .map((c) => c.trim())
       .filter(Boolean);
@@ -139,15 +140,15 @@ export class VoiceExpenseService {
       const lower = cleanedNums.toLowerCase();
       let category: ExpenseCategory = 'Other';
 
-      if (/(zomato|swiggy|dinner|lunch|breakfast|chai|tea|coffee|pizza|burger|cafe|restaurant|food|snacks|biryani|maggi)/.test(lower)) {
+      if (/\b(zomato|swiggy|dinner|lunch|breakfast|chai|tea|coffee|pizza|burger|cafe|restaurant|food|snacks|biryani|maggi)(es|s)?\b/.test(lower)) {
         category = 'Food & Dining';
-      } else if (/(auto|uber|ola|rapido|metro|cab|taxi|bus|train|irctc|petrol|diesel|fuel|parking|toll)/.test(lower)) {
-        category = 'Transport';
-      } else if (/(milk|kirana|sabzi|vegetable|fruit|grocery|groceries|blinkit|zepto|instamart|dmart|mart|bread|eggs)/.test(lower)) {
+      } else if (/\b(auto|uber|ola|rapido|metro|cab|taxi|bus|train|irctc|petrol|diesel|fuel|parking|toll)(es|s)?\b/.test(lower)) {
+        category = 'Travel';
+      } else if (/\b(milk|kirana|sabzi|vegetable|fruit|grocery|groceries|blinkit|zepto|instamart|dmart|mart|bread|eggs)(es|s)?\b/.test(lower)) {
         category = 'Groceries';
-      } else if (/(gift|diwali|holi|rakhi|sweets|mithai|wedding|shagun|clothes|shopping)/.test(lower)) {
+      } else if (/\b(gift|diwali|holi|rakhi|sweets|mithai|wedding|shagun|clothes|shopping)(es|s)?\b/.test(lower)) {
         category = 'Festival & Gifts';
-      } else if (/(bill|recharge|electricity|wifi|broadband|jio|airtel|rent|emi|gas|cylinder|water)/.test(lower)) {
+      } else if (/\b(bill|recharge|electricity|wifi|broadband|jio|airtel|rent|emi|gas|cylinder|water)(es|s)?\b/.test(lower)) {
         category = 'Bills';
       }
 
@@ -182,6 +183,8 @@ export class VoiceExpenseService {
     for (const [pattern, val] of replacements) {
       out = out.replace(pattern, val);
     }
-    return out;
+    // "2k" / "1.5k", and "200 50" spoken as "do sau pachas".
+    out = out.replace(/(\d+(?:\.\d+)?)\s*k\b/gi, (_, n) => String(Math.round(Number(n) * 1000)));
+    return out.replace(/\b([1-9]\d*00)\s+([1-9]0)\b/g, (_, a, b) => String(Number(a) + Number(b)));
   }
 }

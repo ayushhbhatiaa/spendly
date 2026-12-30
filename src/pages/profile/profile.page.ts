@@ -42,6 +42,12 @@ import { SpenndlyLogoComponent } from '@shared/ui/spenndly-logo.component';
         </button>
       </div>
 
+      <div class="flex gap-1.5">
+        <input #upi type="text" autocapitalize="none" [value]="auth.currentUser()!.upiId" placeholder="Your UPI ID (name@bank)" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-transparent font-mono text-xs" />
+        <button type="button" (click)="upiMsg.set(auth.setUpiId(upi.value) ? 'UPI ID saved.' : 'Enter a valid UPI ID like name@bank.')" [style.background-color]="holiday.activeTheme().accentHex" class="px-3 py-2 rounded-xl text-white text-xs font-bold">Save</button>
+      </div>
+      <p class="text-xs" role="status">{{ upiMsg() }}</p>
+
       <!-- Clear All Expenses Control -->
       @if (confirmClear()) {
         <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2">
@@ -70,6 +76,7 @@ export class ProfilePageComponent {
   readonly auth = inject(AuthVaultService);
   readonly holiday = inject(HolidayEngineService);
   readonly ledger = inject(LedgerStore);
+  readonly upiMsg = signal('');
   readonly confirmClear = signal(false);
 
   clearData(): void {

@@ -12,6 +12,7 @@ export interface UserAccount {
   email: string;
   phone: string;
   upiId: string;
+  upiSet?: boolean;
   pin?: string;
   emailVerified: boolean;
   authProvider: 'Google SSO' | 'Manual Vault';
@@ -25,7 +26,10 @@ const RUNTIME_CLIENT_ID_KEY = 'spenndly_google_web_client_id';
 
 @Injectable({ providedIn: 'root' })
 export class AuthVaultService {
-  readonly accounts = signal<UserAccount[]>(this.loadAccounts());
+  readonly accounts = signal<UserAccount[]>(
+    // Older versions invented a UPI ID from the name; keep only IDs the user typed.
+    this.loadAccounts().map((a) => (a.upiSet ? a : { ...a, upiId: '' }))
+  );
   readonly currentUserId = signal<string | null>(this.loadSessionId());
   readonly googleClientId = signal<string>(this.resolveClientId());
 
@@ -99,7 +103,7 @@ export class AuthVaultService {
         dob: 'Not set',
         email: json.email,
         phone: 'Not set',
-        upiId: `${fName.toLowerCase().replace(/\s+/g, '')}@okicici`,
+        upiId: '',
         emailVerified: Boolean(json.email_verified ?? true),
         authProvider: 'Google SSO',
         createdAt: new Date().toLocaleDateString(),
@@ -168,6 +172,8 @@ export class AuthVaultService {
     if (!fName || !lName) return { ok: false, error: 'Enter both First Name and Last Name.' };
     if (!payload.dob) return { ok: false, error: 'Select your Date of Birth.' };
     const ageYears = (Date.now() - new Date(payload.dob).getTime()) / (365.25 * 24 * 3600 * 1000);
+    const day = Number(payload.dob.slice(8, 10));
+    if (new Date(`${payload.dob}T00:00:00`).getDate() !== day) return { ok: false, error: 'That date does not exist. Check your Date of Birth.' };
     if (isNaN(ageYears) || ageYears < 13) return { ok: false, error: 'Minimum registration age is 13 years.' };
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: 'Enter a valid Email Address.' };
     if (!/^\+?[0-9]{10,14}$/.test(phone.replace(/[\s-]/g, ''))) return { ok: false, error: 'Enter a valid 10–14 digit Mobile Number.' };
@@ -186,7 +192,7 @@ export class AuthVaultService {
       dob: payload.dob,
       email: payload.email.trim(),
       phone,
-      upiId: `${fName.toLowerCase()}.${lName.toLowerCase()}@upi`,
+      upiId: '',
       pin,
       emailVerified: payload.emailVerified,
       authProvider: 'Manual Vault',
@@ -204,8 +210,17 @@ export class AuthVaultService {
   loginSavedAccount(accountId: string, pin?: string): { ok: boolean; error?: string } {
     const acc = this.accounts().find((a) => a.id === accountId);
     if (!acc) return { ok: false, error: 'Account not found.' };
-    if (acc.authProvider === 'Manual Vault' && acc.pin !== (pin ?? '').trim()) {
-      return { ok: false, error: 'Incorrect 4-digit PIN.' };
+    if (acc.authProvider === 'Manual Vault') {
+      // 5 wrong PINs lock this vault for a minute.
+      const key = `spenndly_pin_tries_${accountId}`;
+      const { n = 0, until = 0 } = JSON.parse(localStorage.getItem(key) || '{}');
+      if (Date.now() < until) return { ok: false, error: `Too many attempts. Wait ${Math.ceil((until - Date.now()) / 1000)}s.` };
+      if (acc.pin !== (pin ?? '').trim()) {
+        const tries = n + 1;
+        localStorage.setItem(key, JSON.stringify(tries >= 5 ? { n: 0, until: Date.now() + 60000 } : { n: tries }));
+        return { ok: false, error: tries >= 5 ? 'Too many attempts. Wait 60s.' : 'Incorrect 4-digit PIN.' };
+      }
+      localStorage.removeItem(key);
     }
     const updated = this.accounts().map((a) =>
       a.id === accountId ? { ...a, lastUnlocked: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) } : a
@@ -214,6 +229,15 @@ export class AuthVaultService {
     this.saveAccounts(updated);
     this.setSession(accountId);
     return { ok: true };
+  }
+
+  setUpiId(value: string): boolean {
+    const upi = value.trim();
+    if (!/^[\w.-]{2,}@[a-zA-Z]{2,}$/.test(upi)) return false;
+    const updated = this.accounts().map((a) => (a.id === this.currentUserId() ? { ...a, upiId: upi, upiSet: true } : a));
+    this.accounts.set(updated);
+    this.saveAccounts(updated);
+    return true;
   }
 
   logout(): void {

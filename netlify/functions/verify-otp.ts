@@ -17,7 +17,10 @@ export default async (req: Request) => {
       return new Response(JSON.stringify({ verified: false, error: 'OTP expired. Please request a new code.' }), { status: 410 });
     }
 
-    const secret = process.env['OTP_HMAC_SECRET'] || 'spenndly-change-me-in-netlify-env';
+    const secret = process.env['OTP_HMAC_SECRET'];
+    if (!secret) {
+      return new Response(JSON.stringify({ verified: false, error: 'OTP is not configured.' }), { status: 503 });
+    }
     const expected = crypto
       .createHmac('sha256', secret)
       .update(`${cleanEmail}:${cleanOtp}:${expiresAt}`)

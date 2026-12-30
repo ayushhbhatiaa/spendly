@@ -14,7 +14,11 @@ export default async (req: Request) => {
 
     const otp = crypto.randomInt(100000, 999999).toString();
     const expiresAt = Date.now() + 5 * 60 * 1000;
-    const secret = process.env['OTP_HMAC_SECRET'] || 'spenndly-change-me-in-netlify-env';
+    const secret = process.env['OTP_HMAC_SECRET'];
+    if (!secret) {
+      return new Response(JSON.stringify({ error: 'OTP_HMAC_SECRET is not set in Netlify.' }), { status: 503 });
+    }
+    const safeName = String(firstName || 'there').slice(0, 40).replace(/[<>&"'/:.]/g, '');
 
     const challenge = crypto
       .createHmac('sha256', secret)
@@ -28,7 +32,7 @@ export default async (req: Request) => {
     const htmlBody = `
       <div style="font-family:Arial,sans-serif;max-width:460px;margin:auto;padding:24px;border:1px solid #e5e5e5;border-radius:16px;">
         <h2 style="color:#1B4332;margin:0 0 8px;">Spenndly Verification Code</h2>
-        <p style="color:#444;font-size:14px;">Hi ${firstName || 'there'}, use this 6-digit code to verify your Spenndly account:</p>
+        <p style="color:#444;font-size:14px;">Hi ${safeName}, use this 6-digit code to verify your Spenndly account:</p>
         <div style="font-size:32px;font-weight:800;letter-spacing:8px;color:#1B4332;background:#f4f7f5;padding:16px;text-align:center;border-radius:12px;margin:16px 0;">
           ${otp}
         </div>
@@ -43,7 +47,7 @@ export default async (req: Request) => {
         headers: { 'api-key': brevoKey, 'content-type': 'application/json' },
         body: JSON.stringify({
           sender: { name: 'Spenndly Security', email: senderEmail },
-          to: [{ email: cleanEmail, name: firstName || cleanEmail }],
+          to: [{ email: cleanEmail, name: safeName }],
           subject: `${otp} is your Spenndly verification code`,
           htmlContent: htmlBody
         })

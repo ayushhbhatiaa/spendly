@@ -19,8 +19,9 @@ interface CategorySlice {
 const CATEGORY_COLORS: Record<ExpenseCategory, string> = {
   'Food & Dining': '#EA580C',
   'Groceries': '#16A34A',
-  'Transport': '#0284C7',
+  'Travel': '#0284C7',
   'Festival & Gifts': '#D97706',
+  'Savings': '#0D9488',
   'Bills': '#7C3AED',
   'Other': '#64748B'
 };
@@ -193,7 +194,7 @@ export class AnalyticsPageComponent {
     const now = new Date();
     const p = this.period();
     return this.ledger.transactions().filter((t) => {
-      if (t.isSelfTransfer) return false;
+      if (t.isSelfTransfer || t.category === 'Savings') return false;
       if (p === 'all') return true;
       const d = new Date(t.timestampMs || Date.now());
       if (p === 'month') return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
@@ -247,7 +248,7 @@ export class AnalyticsPageComponent {
   readonly last7Days = computed(() => {
     const days: { label: string; amount: number; heightPct: number }[] = [];
     const today = new Date();
-    const txs = this.ledger.transactions().filter((t) => !t.isSelfTransfer);
+    const txs = this.ledger.transactions().filter((t) => !t.isSelfTransfer && t.category !== 'Savings');
 
     for (let i = 6; i >= 0; i--) {
       const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
